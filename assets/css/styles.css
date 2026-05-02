@@ -1,0 +1,295 @@
+/* ============================ COLOR PALETTE ============================ */
+:root {
+  --BosonBlue: #170032;
+  --ProtonPurple: #37025a;
+  --VortexViolet: #830cde;
+  --PlasmaPurple: #A55AFF;
+  --EntangledEucalyptus: #764ba2;
+  --PulsarPeriwinkle: #667eea;
+  --BohrsBabyBlue: #c4b5fd;
+  --NuclearFuscia: #dc4ce8;
+  --PlanksPink: #ff69b4;
+  --HiggsHotPink: #c71585;
+  --ParticlePink: #FFC7FF;
+  --OrionOrange: #fad0c4;
+  --OrbitalOrange: #ff9a9e;
+  --OptimalOrange: #ff6200;
+  --LaserRed: #cc0000;
+  --RadiationRed: #730132;
+  --AlphaAqua: #67FEBD;
+  --AquaAura: #00ffff;
+  --RadioactiveGreen: #58e84c;
+  --YoungsYellow: #fecd39;
+  --DarkCooGray: #657383;
+  --CoolGray: #9090C0;
+  --MutedGray: #C4C3D0;
+  --LightGray: #DBE2E9;
+  --glass: rgba(255, 255, 255, 0.2);
+  --glass2: rgba(95, 94, 94, 0.194);
+  --glass3: rgba(138, 137, 137, 0.158);
+  --glass4: rgba(47, 4, 77, 0.2);
+  --glass5: rgba(212, 212, 212, 0.2);
+  --modal: rgba(40, 4, 68, 0.4);
+  --border: rgba(0, 255, 255, 0.25);
+}
+
+/* ============================ FONTS ============================ */
+@font-face {
+  font-family: 'GothNerd';
+  src: url('/static/fonts/ScienceGothic.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'SpaceLetters';
+  src: url('/static/fonts/Orbitron-Bold.ttf') format('truetype');
+}
+
+/* ============================ ANIMATIONS ============================ */
+@keyframes neonPulse {
+  from {
+    text-shadow:
+      0 0 10px var(--ParticleGlow2),
+      0 0 20px var(--ParticleGlow3),
+      0 0 30px var(--ParticleGlow3);
+  }
+  to {
+    text-shadow:
+      0 0 20px var(--ParticleGlow3),
+      0 0 30px var(--NuclearFuscia),
+      0 0 40px var(--NuclearFuscia);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 20px var(--NuclearFuscia); }
+  50% { box-shadow: 0 0 40px var(--NuclearFuscia); }
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-120px) translateX(var(--drift)) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hue-shift-slow {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes hue-shift-fast {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+@keyframes hueCycle {
+  0% { filter: hue-rotate(0deg) brightness(1.1) saturate(1.3); }
+  25% { filter: hue-rotate(90deg) brightness(1.3) saturate(1.6); }
+  50% { filter: hue-rotate(180deg) brightness(1.4) saturate(1.8); }
+  75% { filter: hue-rotate(270deg) brightness(1.2) saturate(1.5); }
+  100% { filter: hue-rotate(360deg) brightness(1.1) saturate(1.3); }
+}
+
+@keyframes neonFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.4); }
+}
+
+@keyframes wave-scroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================ BASE STYLES ============================ */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body, html {
+  margin: 40px 0;
+  padding: 0;
+  min-height: 100vh;
+  height: 100%;
+  color: #FFFFFF;
+  background: #000000;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+
+
+
+
+/* ============================ MODALS (WILL BE USED LATER FOR "HOW TO PLAY" INSTUCTIONS) ============================ */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.493);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 10000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.modal-content {
+  background: var(--modal);
+  backdrop-filter: blur(50px);
+  -webkit-backdrop-filter: blur(50px);
+  border: 1px solid rgba(196, 181, 253, 0.15);
+  box-shadow:
+    0 25px 60px -15px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  max-width: 800px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: modalSlideIn 0.4s ease;
+}
+
+.modal-header {
+  padding: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 10;
+  font-family: 'GothNerd', sans-serif;
+}
+
+.modal-title {
+  font-family: 'GothNerd', sans-serif;
+  font-size: 1.8rem;
+  background: linear-gradient(45deg, var(--BohrsBabyBlue), var(--BohrsBabyBlue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.modal-close {
+  background: transparent;
+  color: var(--LaserRed);
+  border: 1px solid var(--LaserRed);
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.modal-close:hover {
+  background: var(--LaserRed);
+  color: var(--modal);
+  transform: rotate(360deg);
+  box-shadow: 0 0 20px var(--HiggsHotPink);
+  border: 1px solid var(--HiggsHotPink);
+}
+
+.modal-body {
+  padding: 2rem;
+  line-height: 1.6;
+  font-size: 1rem;
+}
+
+.modal-body h3 {
+  color: var(--ParticlePink);
+  margin: 1.5rem 0 0.5rem 0;
+  font-size: 1.5rem;
+  font-family: 'GothNerd', sans-serif;
+}
+
+.modal-body p, .modal-body ul, .modal-body li {
+  margin: 1rem 0;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.modal-body ul { margin-left: 2rem; }
+.modal-body li { margin: 0.5rem 0; }
+
+
+/* ====================== MODAL SCROLL BAR =========================*/
+.modal-content::-webkit-scrollbar {
+  width: 15px;
+  height: 14px;
+}
+
+.modal-content::-webkit-scrollbar-track {
+  background: #0a0015;
+  border: 1px solid #830cdea2;
+  box-shadow: inset 0 0 12px #000000cc;
+  border-radius: 50px;
+}
+
+.modal-content::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    145deg,
+    #ff69b4 0%,
+    #c71585 5%,
+    #dc4ce8 10%,
+    #830cde 15%,
+    #00ffff 20%,
+    #67FEBD 25%
+  );
+  border-radius: 8px;
+  border: 1px solid #000000;
+  background-size: 300% 300%;
+  animation:
+    hueCycle 18s linear infinite,
+    neonFlow 8s ease-in-out infinite alternate;
+}
+
+
+
+/* ============================ RESPONSIVE ============================ */
+
+@media (max-width: 768px) {
+  .modal-content {
+    margin: 10px;
+    max-height: 95vh;
+  }
+  .modal-title { font-size: 1.3rem; }
+}
+
