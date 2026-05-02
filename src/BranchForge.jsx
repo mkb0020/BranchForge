@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react"
 
 const CHOICE_COLORS = { A: "#67FEBD", B: "#A55AFF", C: "#dc4ce8", D: "#fecd39" }
+const STORAGE_KEY = "branchforge_autosave"
 const NODE_R = 54
 const SPOKE = 280
 let _uid = 1
@@ -10,7 +11,7 @@ function makeNode(parentId = null, parentChoice = null, x = 0, y = 0) {
     id: genId(), prompt: "", parentId, parentChoice,
     choices: { A: "", B: "", C: "", D: "" },
     childIds: { A: null, B: null, C: null, D: null },
-    metadata: { tone: "", tags: "" }, // void_instability removed
+    metadata: { tone: "", tags: "" }, 
     x, y,
   }
 }
@@ -24,7 +25,6 @@ function getAncestry(nodes, nodeId) {
   while (cur && nodes[cur]) { path.unshift(nodes[cur]); cur = nodes[cur].parentId }
   return path
 }
-// BFS reachable from root via childIds
 function getReachable(rootId, nodes) {
   const reachable = new Set()
   const stack = [rootId]
@@ -41,7 +41,6 @@ function getReachable(rootId, nodes) {
   }
   return reachable
 }
-// Check if targetId is a descendant of fromId (would create a cycle)
 function isDescendant(fromId, targetId, nodes) {
   if (fromId === targetId) return true
   const stack = [fromId]
@@ -73,7 +72,167 @@ function nodeLabel(prompt) {
 }
 function makeInitial() {
   const root = makeNode()
-  return { nodes: { [root.id]: root }, rootId: root.id }
+  return { nodes: { [root.id]: root }, rootId: root.id, premise: "", characters: [] }
+}
+const ALIGNMENTS = [
+  "", "Lawful Good", "Neutral Good", "Chaotic Good",
+  "Lawful Neutral", "True Neutral", "Chaotic Neutral",
+  "Lawful Evil", "Neutral Evil", "Chaotic Evil",
+]
+function makeCharacter() {
+  return {
+    id: genId(), name: "", alignment: "", species: "",
+    skills: "", traits: "", background: "", flaws: "", motivations: "",
+    image: null,
+  }
+}
+function CharacterModal({ characters, onChange, onClose }) {
+  const [selId, setSelId] = useState(characters.length ? characters[0].id : null)
+  const sel = characters.find((c) => c.id === selId) ?? null
+  const upd = (patch) => {
+    onChange(characters.map((c) => c.id === selId ? { ...c, ...patch } : c))
+  }
+  const addChar = () => {
+    const c = makeCharacter()
+    onChange([...characters, c])
+    setSelId(c.id)
+  }
+  const delChar = (id) => {
+    const next = characters.filter((c) => c.id !== id)
+    onChange(next)
+    if (selId === id) setSelId(next.length ? next[0].id : null)
+  }
+  const onImg = (e) => {
+    const f = e.target.files[0]
+    if (!f) return
+    const r = new FileReader()
+    r.onload = (ev) => upd({ image: ev.target.result })
+    r.readAsDataURL(f)
+    e.target.value = ""
+  }
+  const fieldStyle = { ...S.ta, height: 60, resize: "vertical" }
+  const alignColor = {
+    "Lawful Good": "#67FEBD", "Neutral Good": "#90fecc", "Chaotic Good": "#b0fedd",
+    "Lawful Neutral": "#fecd39", "True Neutral": "#c4b5fd", "Chaotic Neutral": "#f0a0f0",
+    "Lawful Evil": "#ff6060", "Neutral Evil": "#dc4ce8", "Chaotic Evil": "#A55AFF",
+  }
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 500,
+      background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center",
+    }} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div style={{
+        width: 820, maxWidth: "95vw", height: "82vh", display: "flex",
+        background: "rgba(8,0,20,0.99)", border: "1px solid #37025a",
+        borderRadius: 12, overflow: "hidden", boxShadow: "0 0 60px rgba(165,90,255,0.25)",
+      }}>
+        {/* LEFT: CHARACTER LIST */}
+        <div style={{
+          width: 200, borderRight: "1px solid #1a0030", display: "flex",
+          flexDirection: "column", flexShrink: 0,
+        }}>
+          <div style={{ padding: "14px 14px 10px", borderBottom: "1px solid #1a0030" }}>
+            <span style={{ ...S.label, marginBottom: 0 }}>CHARACTERS</span>
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+            {characters.map((c) => (
+              <div key={c.id} onClick={() => setSelId(c.id)} style={{
+                display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
+                borderRadius: 7, cursor: "pointer",
+                background: selId === c.id ? "rgba(165,90,255,0.18)" : "transparent",
+                border: selId === c.id ? "1px solid rgba(165,90,255,0.35)" : "1px solid transparent",
+              }}>
+                {c.image
+                  ? <img src={c.image} alt="" style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
+                  : <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(55,2,90,0.5)", border: "1px solid #37025a", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "#555" }}>?</div>
+                }
+                <span style={{ color: c.name ? "#c4b5fd" : "#444", fontSize: 11, fontFamily: "SpaceLetters, monospace", letterSpacing: 0.5, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {c.name || "(unnamed)"}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div style={{ padding: 10, borderTop: "1px solid #1a0030" }}>
+            <button onClick={addChar} style={{ ...S.btn("#67FEBD"), width: "100%", textAlign: "center" }} className="glow-sweep">+ New Character</button>
+          </div>
+        </div>
+        {/* RIGHT: CHARACTER SHEET  */}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+          <div style={{ padding: "13px 18px", borderBottom: "1px solid #1a0030", display: "flex", alignItems: "center" }}>
+            <span style={{ color: "#A55AFF", fontSize: 11, letterSpacing: 2, flex: 1, fontFamily: "SpaceLetters, monospace" }}>
+              {sel ? "◈ CHARACTER SHEET" : "◉ CHARACTER ROSTER"}
+            </span>
+            {sel && (
+              <button onClick={() => delChar(sel.id)}
+                style={{ ...S.icon, width: "auto", padding: "0 10px", color: "#cc0000", border: "1px solid #550015", marginRight: 8 }}
+                title="Delete character" className="glow-sweep">DELETE</button>
+            )}
+            <button onClick={onClose} style={S.icon} className="glow-sweep">✕</button>
+          </div>
+          {sel ? (
+            <div style={{ flex: 1, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+              {/* TOP: IMAGE + NAME + ALIGNMENT */}
+              <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
+                <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                  <div style={{ width: 88, height: 88, borderRadius: 10, overflow: "hidden", border: "2px solid #37025a", background: "rgba(55,2,90,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    {sel.image
+                      ? <img src={sel.image} alt="character" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      : <span style={{ fontSize: 30, color: "#37025a" }}>?</span>
+                    }
+                  </div>
+                  <label style={{ ...S.btn("#A55AFF"), fontSize: 10, cursor: "pointer", textAlign: "center" }}>
+                    {sel.image ? "Change" : "Upload"}
+                    <input type="file" accept="image/*" onChange={onImg} style={{ display: "none" }} />
+                  </label>
+                  {sel.image && (
+                    <button onClick={() => upd({ image: null })} style={{ ...S.btn("#dc4ce8"), fontSize: 10, padding: "4px 10px" }} className="glow-sweep">Remove</button>
+                  )}
+                </div>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 10 }}>
+                  <Field label="NAME">
+                    <input value={sel.name} onChange={(e) => upd({ name: e.target.value })}
+                      placeholder="Character name…" style={S.inp} />
+                  </Field>
+                  <Field label="ALIGNMENT">
+                    <select value={sel.alignment} onChange={(e) => upd({ alignment: e.target.value })}
+                      style={{ ...S.inp, color: alignColor[sel.alignment] || "#c4b5fd" }}>
+                      {ALIGNMENTS.map((a) => (
+                        <option key={a} value={a} style={{ background: "#0b001c", color: alignColor[a] || "#c4b5fd" }}>
+                          {a || "— select alignment —"}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="SPECIES">
+                    <input value={sel.species} onChange={(e) => upd({ species: e.target.value })}
+                      placeholder="Human, Elf, Tiefling…" style={S.inp} />
+                  </Field>
+                </div>
+              </div>
+              {/* REST OF SHEET */}
+              {[
+                ["SPECIAL SKILLS", "skills", "Combat, magic, stealth…"],
+                ["PERSONALITY TRAITS", "traits", "How they act, speak, carry themselves…"],
+                ["BACKGROUND", "background", "History, origin, formative events…"],
+                ["FLAWS", "flaws", "Vices, weaknesses, blind spots…"],
+                ["MOTIVATIONS", "motivations", "What drives them, what they want…"],
+              ].map(([label, key, placeholder]) => (
+                <Field key={key} label={label}>
+                  <textarea value={sel[key]} onChange={(e) => upd({ [key]: e.target.value })}
+                    placeholder={placeholder} style={fieldStyle} />
+                </Field>
+              ))}
+              <div style={{ height: 10 }} />
+            </div>
+          ) : (
+            <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "#37025a", fontSize: 12, letterSpacing: 2, fontFamily: "SpaceLetters, monospace" }}>
+              ADD A CHARACTER TO BEGIN
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
 }
 const S = {
   btn: (color) => ({
@@ -105,16 +264,23 @@ const Field = ({ label, children }) => (
   </div>
 )
 export default function BranchForge() {
-  const [data, setData] = useState(makeInitial)
+  const [data, setData] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY)
+      if (saved) return JSON.parse(saved)
+    } catch {}
+    return makeInitial()
+  })
   const [selectedId, setSelectedId] = useState(null)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [scale, setScale] = useState(1)
   const [drag, setDrag] = useState(null)
   const [mergeMode, setMergeMode] = useState(null) // { fromId, choice }
+  const [showCharacters, setShowCharacters] = useState(false)
+  const [savedAt, setSavedAt] = useState(null) // TIMESTAMP OF LAST SAVE
   const svgRef = useRef()
   const { nodes, rootId } = data
   const selected = selectedId ? nodes[selectedId] : null
-  // Pan/zoom init
   useEffect(() => {
     if (svgRef.current) {
       const r = svgRef.current.getBoundingClientRect()
@@ -131,7 +297,6 @@ export default function BranchForge() {
     el.addEventListener("wheel", onWheel, { passive: false })
     return () => el.removeEventListener("wheel", onWheel)
   }, [])
-  // Cancel merge mode on Escape
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === "Escape" && mergeMode) setMergeMode(null)
@@ -139,9 +304,14 @@ export default function BranchForge() {
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [mergeMode])
-  // Helper: recompute reachable nodes from root and delete unreachable ones
+  // AUTO SAVE
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      setSavedAt(Date.now())
+    } catch {}
+  }, [data])
   const pruneUnreachable = useCallback((currentData, removedLinkInfo = null) => {
-    // If a link was just removed, we already have modified nodes; recompute reachable set
     const reachable = getReachable(currentData.rootId, currentData.nodes)
     const newNodes = {}
     let anyDeleted = false
@@ -155,13 +325,11 @@ export default function BranchForge() {
     if (!anyDeleted) return currentData
     return { ...currentData, nodes: newNodes }
   }, [])
-  // Delete node and its unreachable descendants (safe for multi-parent)
   const deleteNode = useCallback((id) => {
     if (id === rootId) return
     setData((d) => {
       const node = d.nodes[id]
       if (!node) return d
-      // Remove the parent's child link first
       const parentId = node.parentId
       const parentChoice = node.parentChoice
       let newNodes = { ...d.nodes }
@@ -171,10 +339,8 @@ export default function BranchForge() {
           childIds: { ...newNodes[parentId].childIds, [parentChoice]: null }
         }
       }
-      // Now prune all nodes that become unreachable from root
       const intermediateData = { ...d, nodes: newNodes }
       const pruned = pruneUnreachable(intermediateData)
-      // If selected node was deleted, clear selection
       if (selectedId && !pruned.nodes[selectedId]) setSelectedId(null)
       return pruned
     })
@@ -184,7 +350,6 @@ export default function BranchForge() {
       alert("Cannot merge a node to itself")
       return false
     }
-    // Prevent cycles: target must not be a descendant of from
     if (isDescendant(fromId, targetId, nodes)) {
       alert("That would create a cycle – merge only to non‑descendant nodes")
       return false
@@ -192,7 +357,6 @@ export default function BranchForge() {
     setData((d) => {
       const fromNode = d.nodes[fromId]
       if (!fromNode) return d
-      // Update child link
       const updatedFrom = {
         ...fromNode,
         childIds: { ...fromNode.childIds, [choice]: targetId }
@@ -205,14 +369,12 @@ export default function BranchForge() {
     return true
   }, [nodes])
   const edges = useMemo(() => {
-    // First compute in-degree for each node (how many parents point to it)
     const inDegree = {}
     Object.values(nodes).forEach(node => {
       Object.values(node.childIds).forEach(cid => {
         if (cid) inDegree[cid] = (inDegree[cid] || 0) + 1
       })
     })
-    // Build edge list with style flag
     return Object.values(nodes).flatMap((node) =>
       Object.entries(node.childIds)
         .filter(([, cid]) => cid && nodes[cid])
@@ -220,7 +382,7 @@ export default function BranchForge() {
           from: node,
           to: nodes[cid],
           choice,
-          isMerge: (inDegree[cid] || 0) > 1 // solid line if node has multiple parents
+          isMerge: (inDegree[cid] || 0) > 1 
         }))
     )
   }, [nodes])
@@ -241,8 +403,6 @@ export default function BranchForge() {
   }, [])
   const onSvgDown = (e) => {
     if (mergeMode) {
-      // Click on background cancels merge mode? Better to keep, but explicit cancel is clearer
-      // We'll just ignore background clicks for merge
       return
     }
     if (e.target === svgRef.current || e.target.dataset.bg) {
@@ -252,10 +412,9 @@ export default function BranchForge() {
   const onNodeDown = (e, nodeId) => {
     e.stopPropagation()
     if (mergeMode) {
-      // Perform merge
       const { fromId, choice } = mergeMode
       if (mergeNode(fromId, choice, nodeId)) {
-        setMergeMode(null) // exit merge mode on success
+        setMergeMode(null) 
       }
       return
     }
@@ -378,7 +537,6 @@ export default function BranchForge() {
           {Object.values(nodes).map((node) => {
             const isSel = node.id === selectedId
             const isRoot = node.id === rootId
-            const lines = nodeLabel(node.prompt)
             const grad = isRoot ? "url(#bf-ng-root)" : isSel ? "url(#bf-ng-sel)" : "url(#bf-ng)"
             const stroke = isRoot ? "#67FEBD" : isSel ? "#A55AFF" : "#370058"
             return (
@@ -394,13 +552,6 @@ export default function BranchForge() {
                 )}
                 <circle r={NODE_R} fill={grad} stroke={stroke} strokeWidth={isSel ? 2 : 1.5}
                   filter={isSel ? "url(#bf-glow)" : undefined} />
-                <text textAnchor="middle"
-                  fill={node.prompt ? "#c4b5fd" : "#3a005a"}
-                  fontSize={9} style={{ userSelect: "none", pointerEvents: "none", fontFamily: "SpaceLetters, monospace" }}>
-                  {lines.map((line, i) => (
-                    <tspan key={i} x={0} dy={i === 0 ? (lines.length > 1 ? -7 : 0) : 13}>{line}</tspan>
-                  ))}
-                </text>
                 {Object.entries(CHOICE_COLORS).map(([ch, col], i) => {
                   const a = (i / 4) * Math.PI * 2 - Math.PI / 2
                   const hasChild = !!node.childIds[ch]
@@ -418,7 +569,7 @@ export default function BranchForge() {
           })}
         </g>
       </svg>
-      {/* Toolbar */}
+      {/* TOOLBAR */}
       <div style={{
         position: "absolute", top: 0, left: 0, right: selected ? 390 : 0,
         padding: "12px 16px", background: "linear-gradient(to bottom, rgba(0,0,0,0.92), transparent)",
@@ -435,17 +586,32 @@ export default function BranchForge() {
         <span>BRANCHFORGE</span>
     </div>
         <div style={{ pointerEvents: "auto", display: "flex", gap: 6 }}>
-          <button onClick={exportData} style={S.btn("#67FEBD")}>↓ Export</button>
-          <label style={{ ...S.btn("#A55AFF"), display: "inline-flex", alignItems: "center" }}>
+          <button onClick={exportData} style={S.btn("#67FEBD")} className="glow-sweep">↓ Export</button>
+          <label style={{ ...S.btn("#A55AFF"), display: "inline-flex", alignItems: "center" }} className="glow-sweep">
             ↑ Import<input type="file" accept=".json" onChange={importData} style={{ display: "none" }} />
           </label>
-          <button onClick={() => { setData(makeInitial()); setSelectedId(null); setMergeMode(null) }} style={S.btn("#dc4ce8")}>✕ New</button>
+          <button onClick={() => setShowCharacters(true)} style={S.btn("#fecd39")} className="glow-sweep">⚔ Characters</button>
+          <button onClick={() => {
+            if (window.confirm("Delete this story and start fresh? This cannot be undone.")) {
+              localStorage.removeItem(STORAGE_KEY)
+              setData(makeInitial())
+              setSelectedId(null)
+              setMergeMode(null)
+            }
+          }} style={S.btn("#dc4ce8")} className="glow-sweep">✕ New Story</button>
         </div>
-        <div style={{ pointerEvents: "auto", marginLeft: "auto", color: "#37025a", fontSize: 11, letterSpacing: 1, fontFamily: "SpaceLetters, monospace" }}>
-          {nodeCount} {nodeCount === 1 ? "node" : "nodes"}
+        <div style={{ pointerEvents: "auto", marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+          {savedAt && (
+            <span style={{ color: "#2a4a38", fontSize: 10, letterSpacing: 1, fontFamily: "SpaceLetters, monospace" }}>
+              ● autosaved
+            </span>
+          )}
+          <span style={{ color: "#37025a", fontSize: 11, letterSpacing: 1, fontFamily: "SpaceLetters, monospace" }}>
+            {nodeCount} {nodeCount === 1 ? "node" : "nodes"}
+          </span>
         </div>
       </div>
-      {/* Zoom controls */}
+      {/* ZOOM CONTROLS */}
       <div style={{ position: "absolute", bottom: 16, left: 16, display: "flex", flexDirection: "column", gap: 5, zIndex: 100 }}>
         {[
           ["+", () => setScale((s) => Math.min(s * 1.2, 4))],
@@ -455,10 +621,10 @@ export default function BranchForge() {
             if (el) { const r = el.getBoundingClientRect(); setPan({ x: r.width / 2, y: r.height / 2 }); setScale(1) }
           }],
         ].map(([lbl, fn]) => (
-          <button key={lbl} onClick={fn} style={S.icon}>{lbl}</button>
+          <button key={lbl} onClick={fn} style={S.icon} className="glow-sweep">{lbl}</button>
         ))}
       </div>
-      {/* Merge mode hint */}
+      {/* MERGE MODE HINT */}
       {mergeMode && (
         <div style={{
           position: "absolute", bottom: 80, left: "50%", transform: "translateX(-50%)",
@@ -470,7 +636,7 @@ export default function BranchForge() {
           🔗 MERGE MODE ACTIVE – click any node to link choice {mergeMode.choice} · ESC to cancel
         </div>
       )}
-      {/* Right panel */}
+      {/* RIGHT PANEL */}
       {selected && (
         <div style={{
           width: 390, background: "rgba(8,0,20,0.98)", borderLeft: "1px solid #200040",
@@ -482,10 +648,10 @@ export default function BranchForge() {
             </span>
             {selected.id !== rootId && (
               <button onClick={() => deleteNode(selected.id)}
-                style={{ ...S.icon, color: "#cc0000", border: "1px solid #550015" }}
-                title="Delete node (safe – preserves merged parents)">✕</button>
+                style={{ ...S.icon, width: "auto", padding: "0 10px", color: "#cc0000", border: "1px solid #550015" }}
+                title="Delete node (safe – preserves merged parents)" className="glow-sweep">DELETE</button>
             )}
-            <button onClick={() => setSelectedId(null)} style={S.icon}>×</button>
+            <button onClick={() => setSelectedId(null)} style={S.icon} className="glow-sweep">✕</button>
           </div>
           {ancestry.length > 1 && (
             <div style={{ padding: "7px 16px", borderBottom: "1px solid #1a0030", display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
@@ -506,6 +672,29 @@ export default function BranchForge() {
             </div>
           )}
           <div style={{ flex: 1, overflowY: "auto", padding: 16, display: "flex", flexDirection: "column", gap: 20 }}>
+            {selected.id === rootId ? (
+              <Field label="STORY PREMISE">
+                <textarea value={data.premise ?? ""}
+                  onChange={(e) => setData((d) => ({ ...d, premise: e.target.value }))}
+                  placeholder="Set the stage — who, where, and what world is this…"
+                  style={{ ...S.ta, height: 90 }} />
+              </Field>
+            ) : nodes[selected.parentId] && nodes[selected.parentId].choices[selected.parentChoice] ? (
+              <Field label="BRANCHING CHOICE">
+                <div style={{
+                  background: "rgba(55,2,90,0.15)",
+                  border: `1px solid ${CHOICE_COLORS[selected.parentChoice]}40`,
+                  borderLeft: `3px solid ${CHOICE_COLORS[selected.parentChoice]}`,
+                  borderRadius: 6,
+                  color: `${CHOICE_COLORS[selected.parentChoice]}cc`,
+                  padding: "8px 10px", fontSize: 12,
+                  fontFamily: "SpaceLetters, monospace",
+                  lineHeight: 1.6, fontStyle: "italic",
+                }}>
+                  {nodes[selected.parentId].choices[selected.parentChoice]}
+                </div>
+              </Field>
+            ) : null}
             <Field label="SCENE PROMPT">
               <textarea value={selected.prompt}
                 onChange={(e) => upd(selected.id, { prompt: e.target.value })}
@@ -528,15 +717,15 @@ export default function BranchForge() {
                       {hasText && !hasChild && (
                         <>
                           <button onClick={() => addChild(selected.id, ch)} title="Branch new node"
-                            style={{ ...S.icon, color: col, border: `1px solid ${col}` }}>+</button>
+                            style={{ ...S.icon, color: col, border: `1px solid ${col}` }} className="glow-sweep">+</button>
                           <button onClick={() => setMergeMode({ fromId: selected.id, choice: ch })}
                             title="Merge to existing node (solid edge)"
-                            style={{ ...S.icon, color: col, border: `1px solid ${col}` }}>⇢</button>
+                            style={{ ...S.icon, color: col, border: `1px solid ${col}` }} className="glow-sweep">⇢</button>
                         </>
                       )}
                       {hasChild && (
                         <button onClick={() => setSelectedId(selected.childIds[ch])} title="Go to child node"
-                          style={{ ...S.icon, color: col, border: `1px solid ${col}` }}>→</button>
+                          style={{ ...S.icon, color: col, border: `1px solid ${col}` }} className="glow-sweep">→</button>
                       )}
                     </div>
                   </div>
@@ -557,6 +746,13 @@ export default function BranchForge() {
           </div>
         </div>
       )}
+      {showCharacters && (
+        <CharacterModal
+          characters={data.characters ?? []}
+          onChange={(chars) => setData((d) => ({ ...d, characters: chars }))}
+          onClose={() => setShowCharacters(false)}
+        />
+      )}
       <style>{`
         @font-face {
           font-family: 'SpaceLetters';
@@ -572,6 +768,47 @@ export default function BranchForge() {
         ::-webkit-scrollbar-thumb:hover { background: #5a009a; }
         textarea { font-family: 'SpaceLetters', monospace; }
         button, input, select { font-family: 'SpaceLetters', monospace; }
+
+
+        .glow-sweep {
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #7b00ff75;
+            padding: 0.4rem 1rem;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            transition: background 0.2s, border-color 0.2s;
+            font-family: 'SpaceLetters';
+            color: var(--BohrsBabyBlue);
+            transition: border-color 0.2s, box-shadow 0.2s, color 0.2s, transform 0.15s;
+            box-shadow: 0 0 18px rgba(140, 60, 255, 0.15);
+            -webkit-tap-highlight-color: transparent;
+            display: block;
+        }
+
+        .glow-sweep::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 50%; height: 100%;
+            background: linear-gradient(120deg, transparent, rgba(255,255,255,0.25), transparent);
+            transition: 0.2s;
+        }
+
+        .glow-sweep:hover::before,
+        .glow-sweep:focus::before {
+            left: 100%;
+            }
+
+        .glow-sweep:hover,
+        .glow-sweep:focus {
+            border-color: rgba(0, 221, 255, 0.32);
+            box-shadow: 0 0 30px rgba(0, 200, 255, 0.1), 0 0 60px rgba(140, 60, 255, 0.15);
+            outline: none;
+            }
+
+
       `}</style>
     </div>
   )
