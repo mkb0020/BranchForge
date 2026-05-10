@@ -344,8 +344,7 @@ export default function SessionForgeModal({ characters, nodes, rootId, anchorNod
 
   const resetTurn = () => { setCurrentTurn(t => ({ ...t, roll:null })); setResolution(null) }
 
-  // EXPORT HELPERS
-  const buildExportData = () => ({
+  const buildExportData = () => ({  // EXPORT HELPERS
     session: {
       campaign: sessionMeta.campaign,
       scene:    sessionMeta.scene,
@@ -376,11 +375,13 @@ export default function SessionForgeModal({ characters, nodes, rootId, anchorNod
     const now = Date.now()
     const roleTagStr = Object.entries(roleMap).map(([,v])=>v).filter(v=>v!=="none").join(",")
 
-    const sfNodes = sessionLog.map((t, i) => {
-      const nodeId = `sf_${now}_t${i}_${Math.random().toString(36).slice(2,6)}`
-      const prevOutcome = i > 0 ? sessionLog[i - 1].outcomeNarration : ""
-      const nodePrompt  = prevOutcome || t.currentScene || ""
-      const choiceA     = t.actionTaken || `${t.actor}: ${t.result.replace("_"," ").toUpperCase()} (${t.actionType})`
+      const sfNodes = sessionLog.map((t, i) => {
+      const nodeId      = `sf_${now}_t${i}_${Math.random().toString(36).slice(2,6)}`
+      const nodePrompt  = t.outcomeNarration || ""
+      const nextTurn    = sessionLog[i + 1]
+      const choiceA     = nextTurn
+        ? (nextTurn.actionTaken || `${nextTurn.actor}: ${nextTurn.result.replace("_"," ").toUpperCase()} (${nextTurn.actionType})`)
+        : ""
       const rollSummary = `${t.stat} DC${t.dc}: ${t.roll}+${t.modifier}=${t.total} → ${t.result.replace("_"," ").toUpperCase()}`
 
       return {
@@ -390,32 +391,12 @@ export default function SessionForgeModal({ characters, nodes, rootId, anchorNod
         parentChoice: null,
         choices:      { A: choiceA, B: "" },
         childIds:     { A: null, B: null },
-        metadata:     {
-          tone: "",
-          tags: "",
-          roll: rollSummary,
-        },
+        metadata:     { tone: "", tags: "", roll: rollSummary },
         image: null,
         x:     0,
         y:     0,
       }
     })
-
-    const last = sessionLog[sessionLog.length - 1]
-    if (last?.outcomeNarration) {
-      sfNodes.push({
-        id:           `sf_${now}_outcome_${Math.random().toString(36).slice(2,6)}`,
-        prompt:       last.outcomeNarration,
-        parentId:     null,
-        parentChoice: null,
-        choices:      { A: "", B: "" },
-        childIds:     { A: null, B: null },
-        metadata:     { tone: "", tags: "", roll: "" },
-        image: null,
-        x: 0,
-        y: 0,
-      })
-    }
 
     for (let i = 0; i < sfNodes.length - 1; i++) { // CHAIN NODES
       sfNodes[i].childIds.A      = sfNodes[i + 1].id
@@ -441,7 +422,7 @@ export default function SessionForgeModal({ characters, nodes, rootId, anchorNod
         anchorUpdate = {
           id:          anchorNodeId,
           slot,
-          choiceLabel: `⚔ ${sessionMeta.campaign || sessionMeta.scene || "Session Forge"}`,
+          choiceLabel: sessionLog[0]?.actionTaken || `⚔ ${sessionMeta.campaign || sessionMeta.scene || "Session Forge"}`,
         }
       }
     }
